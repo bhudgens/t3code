@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it } from "vite-plus/test";
 
 import {
   AGENT_FEEDBACK_INSTRUCTIONS,
@@ -32,9 +32,27 @@ describe("buildRuntimeInstructions", () => {
     assert.notInclude(instructions, "list_thread_pull_requests");
   });
 
-  it("waits on a PR only with the watch, never with a poll loop", () => {
+  it("honors explicit PR and CI tool preferences and otherwise defaults to T3 tools", () => {
     const instructions = buildRuntimeInstructions({ harness: "Codex" });
 
+    assert.include(
+      instructions,
+      "follow explicit tool preferences from the user or applicable workspace instructions",
+    );
+    assert.include(instructions, "gh if AGENTS.md requires it");
+    assert.include(
+      instructions,
+      "Otherwise, default to pull_request_* for PR operations and ci_logs and ci_rerun for checks",
+    );
+  });
+
+  it("honors explicit monitoring workflows and otherwise uses the T3 watch", () => {
+    const instructions = buildRuntimeInstructions({ harness: "Codex" });
+
+    assert.include(
+      instructions,
+      "follow any explicit monitoring workflow from the user or applicable workspace instructions",
+    );
     assert.notInclude(instructions, "Creation, pending checks, or a merge ask alone is not enough");
     assert.include(instructions, "Links and watches persist across pushes.");
     // The wake message itself carries the do-not-re-watch rule.
@@ -53,7 +71,7 @@ describe("buildRuntimeInstructions", () => {
     );
     assert.include(
       instructions,
-      "For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup.",
+      "For default PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup.",
     );
     assert.include(instructions, "call unwatch_pull_request");
   });
