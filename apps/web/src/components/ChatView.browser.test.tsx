@@ -133,7 +133,7 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-it("opens a linked Linear issue from an inactive thread's sidebar badge", async () => {
+it("loads an inactive thread's linked issue only when its sidebar badge is used", async () => {
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
@@ -184,7 +184,9 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
     { ...grouped, issues: [completed, issue] },
   ]);
   const liveTitle = "Add keyboard shortcuts to the sidebar";
+  const detailCalls: IssueRef[] = [];
   using _detail = answerRpc(WS_METHODS.issuesDetail, (input: IssueRef) => {
+    detailCalls.push(input);
     const isCompleted = input.key === completed.key;
     expect(input).toEqual({ ...issueRef, key: isCompleted ? completed.key : issue.key });
     return Effect.succeed({
@@ -244,10 +246,9 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
     router: false,
   });
   const badge = page.getByRole("button", {
-    name: `Issue ${issue.displayKey}: ${issue.title}, Open`,
+    name: `Issue ${issue.displayKey}: ${issue.title}`,
   });
   await expect.element(badge).toBeVisible();
-  expect(badge.element().querySelector("span")).toHaveClass(/text-emerald-600/);
   expect(badge.element()).toHaveTextContent("123");
   expect(badge.element()).not.toHaveTextContent("#");
   const prBadge = page.getByRole("link", { name: "PR #124, status pending" });
@@ -259,15 +260,14 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
       "tabular-nums",
     );
   }
-  const groupedBadge = page.getByRole("button", { name: "2 linked issues" });
-  await vi.waitFor(() =>
-    expect(groupedBadge.element().querySelector("span")).toHaveClass(/text-emerald-600/),
-  );
+  await expect.element(page.getByRole("button", { name: "2 linked issues" })).toBeVisible();
+  expect(detailCalls).toEqual([]);
   await userEvent.hover(badge);
   const issueName = `Issue ${issue.displayKey}: ${liveTitle}`;
   const previewLink = page.getByRole("link", { name: issueName });
   await userEvent.hover(previewLink.getByText("sam", { exact: true }));
   await expect.element(previewLink).toBeVisible();
+  expect(detailCalls).toEqual([issueRef]);
   const contextMenu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
   await act(() => previewLink.element().dispatchEvent(contextMenu));
   expect(contextMenu.defaultPrevented).toBe(false);
